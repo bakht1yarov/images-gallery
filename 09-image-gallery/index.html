@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Rasm Galereyasi</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: 'Segoe UI', sans-serif; background: #111; color: #fff; min-height: 100vh; }
+  header { padding: 2rem; text-align: center; }
+  h1 { font-size: 2rem; font-weight: 300; letter-spacing: 4px; }
+  .filters { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin: 1rem 0 2rem; }
+  .filters button { padding: 6px 18px; background: transparent; border: 1px solid #444; color: #aaa; border-radius: 20px; cursor: pointer; font-size: 0.85rem; transition: all 0.2s; }
+  .filters button.active, .filters button:hover { background: #fff; color: #111; border-color: #fff; }
+  .gallery { padding: 0 1.5rem 2rem; columns: 4 250px; column-gap: 12px; }
+  .gallery-item { break-inside: avoid; margin-bottom: 12px; border-radius: 10px; overflow: hidden; cursor: pointer; position: relative; }
+  .gallery-item img { width: 100%; display: block; transition: transform 0.3s; }
+  .gallery-item:hover img { transform: scale(1.04); }
+  .gallery-item .overlay { position: absolute; inset: 0; background: rgba(0,0,0,0); display: flex; flex-direction: column; justify-content: flex-end; padding: 1rem; transition: background 0.3s; }
+  .gallery-item:hover .overlay { background: rgba(0,0,0,0.55); }
+  .overlay-text { opacity: 0; transition: opacity 0.3s; }
+  .gallery-item:hover .overlay-text { opacity: 1; }
+  .overlay-text h3 { font-size: 0.95rem; margin-bottom: 2px; }
+  .overlay-text span { font-size: 0.75rem; color: #ddd; }
+  .gallery-item.hidden { display: none; }
+  .lightbox { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.92); z-index: 1000; justify-content: center; align-items: center; flex-direction: column; }
+  .lightbox.show { display: flex; }
+  .lightbox img { max-width: 90vw; max-height: 80vh; border-radius: 10px; object-fit: contain; }
+  .lightbox-info { margin-top: 1rem; text-align: center; }
+  .lightbox-info h2 { font-size: 1.2rem; }
+  .lightbox-info p { color: #aaa; font-size: 0.85rem; margin-top: 4px; }
+  .lb-close { position: fixed; top: 1.5rem; right: 2rem; font-size: 2rem; cursor: pointer; color: #aaa; }
+  .lb-close:hover { color: #fff; }
+  .lb-nav { display: flex; gap: 2rem; margin-top: 1rem; }
+  .lb-nav button { background: rgba(255,255,255,0.1); border: none; color: #fff; padding: 8px 24px; border-radius: 8px; cursor: pointer; font-size: 1rem; transition: background 0.2s; }
+  .lb-nav button:hover { background: rgba(255,255,255,0.2); }
+  .count { position: fixed; top: 1.5rem; left: 2rem; color: #aaa; font-size: 0.85rem; }
+</style>
+</head>
+<body>
+<header>
+  <h1>📷 GALEREYA</h1>
+</header>
+<div class="filters">
+  <button class="active" onclick="filter('all',this)">Barchasi</button>
+  <button onclick="filter('tabiat',this)">Tabiat</button>
+  <button onclick="filter('shahar',this)">Shahar</button>
+  <button onclick="filter('hayvonlar',this)">Hayvonlar</button>
+  <button onclick="filter('arxitektura',this)">Arxitektura</button>
+</div>
+<div class="gallery" id="gallery"></div>
+<div class="lightbox" id="lb" onclick="if(event.target===this)closeLB()">
+  <span class="lb-close" onclick="closeLB()">✕</span>
+  <div class="count" id="lbCount"></div>
+  <img id="lbImg" src="" alt="">
+  <div class="lightbox-info"><h2 id="lbTitle"></h2><p id="lbCat"></p></div>
+  <div class="lb-nav">
+    <button onclick="nav(-1)">← Oldingi</button>
+    <button onclick="nav(1)">Keyingi →</button>
+  </div>
+</div>
+<script>
+const cats = { tabiat: '🌿', shahar: '🏙', hayvonlar: '🐾', arxitektura: '🏛' };
+const catNames = { tabiat: 'Tabiat', shahar: 'Shahar', hayvonlar: 'Hayvonlar', arxitektura: 'Arxitektura' };
+const colors = { tabiat: ['2d6a4f','40916c','52b788','74c69d','95d5b2','b7e4c7','d8f3dc'], shahar: ['023e8a','0077b6','0096c7','00b4d8','48cae4','90e0ef'], hayvonlar: ['7b2d00','b5451b','e76f51','f4a261','e9c46a','2a9d8f'], arxitektura: ['370617','6a040f','9d0208','d62828','e63946','457b9d','1d3557'] };
+const items = [
+  { cat: 'tabiat', title: 'Yashil O\'rmon', w: 400, h: 300 },
+  { cat: 'shahar', title: 'Tun Shahri', w: 400, h: 280 },
+  { cat: 'hayvonlar', title: 'Arslon', w: 400, h: 350 },
+  { cat: 'arxitektura', title: 'Qadimiy Imorat', w: 400, h: 320 },
+  { cat: 'tabiat', title: 'Tog\' Manzarasi', w: 400, h: 280 },
+  { cat: 'shahar', title: 'Ko\'prik', w: 400, h: 300 },
+  { cat: 'hayvonlar', title: 'Pingvin', w: 400, h: 320 },
+  { cat: 'arxitektura', title: 'Minora', w: 400, h: 380 },
+  { cat: 'tabiat', title: 'Daryo', w: 400, h: 260 },
+  { cat: 'shahar', title: 'Metro', w: 400, h: 300 },
+  { cat: 'hayvonlar', title: 'Tulki', w: 400, h: 340 },
+  { cat: 'arxitektura', title: 'Ibodatxona', w: 400, h: 360 },
+];
+let currentFilter = 'all', currentIndex = 0;
+function getFiltered() { return currentFilter === 'all' ? items : items.filter(i => i.cat === currentFilter); }
+function makeSVG(item) {
+  const palette = colors[item.cat];
+  const c = palette[Math.floor(Math.random() * palette.length)];
+  return `https://placehold.co/${item.w}x${item.h}/${c}/ffffff?text=${encodeURIComponent(cats[item.cat]+' '+item.title)}`;
+}
+function render() {
+  const g = document.getElementById('gallery');
+  g.innerHTML = items.map((item, idx) => {
+    const hide = currentFilter !== 'all' && item.cat !== currentFilter;
+    return `<div class="gallery-item ${hide?'hidden':''}" onclick="openLB(${idx})">
+      <img src="${makeSVG(item)}" alt="${item.title}" loading="lazy">
+      <div class="overlay"><div class="overlay-text"><h3>${item.title}</h3><span>${catNames[item.cat]}</span></div></div>
+    </div>`;
+  }).join('');
+}
+function filter(cat, btn) {
+  currentFilter = cat;
+  document.querySelectorAll('.filters button').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  render();
+}
+function openLB(idx) {
+  currentIndex = idx;
+  updateLB();
+  document.getElementById('lb').classList.add('show');
+}
+function updateLB() {
+  const item = items[currentIndex];
+  document.getElementById('lbImg').src = makeSVG(item);
+  document.getElementById('lbTitle').textContent = item.title;
+  document.getElementById('lbCat').textContent = catNames[item.cat];
+  document.getElementById('lbCount').textContent = `${currentIndex + 1} / ${items.length}`;
+}
+function nav(dir) { currentIndex = (currentIndex + dir + items.length) % items.length; updateLB(); }
+function closeLB() { document.getElementById('lb').classList.remove('show'); }
+document.addEventListener('keydown', e => { if (e.key === 'ArrowLeft') nav(-1); if (e.key === 'ArrowRight') nav(1); if (e.key === 'Escape') closeLB(); });
+render();
+</script>
+</body>
+</html>
